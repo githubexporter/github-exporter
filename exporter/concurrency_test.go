@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
-	"net/url"
 	"sort"
 	"strings"
 	"testing"
@@ -15,11 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// newConcurrencyTestServer serves a fixed set of repositories, owned by
-// "owner", for the repo, user and organisation endpoints.
-func newConcurrencyTestServer(t *testing.T, repoNames []string) *httptest.Server {
-	t.Helper()
-
+// concurrencyRoutes serves a fixed set of repositories, owned by "owner",
+// for the repo, user and organisation endpoints.
+func concurrencyRoutes(repoNames []string) map[string]http.HandlerFunc {
 	repoJSON := func(name string) string {
 		return fmt.Sprintf(`{"name":%q,"full_name":"owner/%s","owner":{"login":"owner"}}`, name, name)
 	}
@@ -30,23 +26,14 @@ func newConcurrencyTestServer(t *testing.T, repoNames []string) *httptest.Server
 	}
 	list := "[" + strings.Join(listed, ",") + "]"
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /repos/owner/{repo}", func(w http.ResponseWriter, r *http.Request) {
-		_, _ = fmt.Fprint(w, repoJSON(r.PathValue("repo")))
-	})
-	mux.HandleFunc("GET /repos/owner/{repo}/pulls", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = fmt.Fprint(w, "[]")
-	})
-	mux.HandleFunc("GET /users/owner/repos", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = fmt.Fprint(w, list)
-	})
-	mux.HandleFunc("GET /orgs/owner/repos", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = fmt.Fprint(w, list)
-	})
-
-	server := httptest.NewServer(mux)
-	t.Cleanup(server.Close)
-	return server
+	return map[string]http.HandlerFunc{
+		"GET /repos/owner/{repo}": func(w http.ResponseWriter, r *http.Request) {
+			_, _ = fmt.Fprint(w, repoJSON(r.PathValue("repo")))
+		},
+		"GET /repos/owner/{repo}/pulls": respondJSON("[]"),
+		"GET /users/owner/repos":        respondJSON(list),
+		"GET /orgs/owner/repos":         respondJSON(list),
+	}
 }
 
 // TestFetchersWithConcurrency checks that every repository is returned when
@@ -60,10 +47,6 @@ func TestFetchersWithConcurrency(t *testing.T) {
 		repoNames = append(repoNames, name)
 		repoPaths = append(repoPaths, "owner/"+name)
 	}
-
-	server := newConcurrencyTestServer(t, repoNames)
-	baseURL, err := url.Parse(server.URL + "/")
-	require.NoError(t, err)
 
 	cfg := config.Config{
 		Repositories:             repoPaths,
@@ -83,8 +66,7 @@ func TestFetchersWithConcurrency(t *testing.T) {
 
 	for name, fetch := range fetchers {
 		t.Run(name, func(t *testing.T) {
-			e := newTestExporter(cfg)
-			e.Client = newTestClient(t, baseURL)
+			e := newMockExporter(t, cfg, concurrencyRoutes(repoNames))
 
 			data, err := fetch(e, context.Background())
 			require.NoError(t, err)

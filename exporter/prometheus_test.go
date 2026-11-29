@@ -5,10 +5,7 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
-	"fmt"
 	"net/http"
-	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -48,15 +45,6 @@ func newTestExporter(cfg config.Config) *Exporter {
 	}
 }
 
-// newTestClient returns a GitHub client that sends requests to baseURL.
-func newTestClient(t *testing.T, baseURL *url.URL) *github.Client {
-	t.Helper()
-	u := baseURL.String()
-	client, err := github.NewClient(github.WithURLs(&u, &u))
-	require.NoError(t, err)
-	return client
-}
-
 // TestCollectDoesNotPanic checks that a scrape ends cleanly, with no metrics,
 // when a GitHub API response can't be used. A panic in Collect would crash the
 // exporter.
@@ -90,18 +78,11 @@ func TestCollectDoesNotPanic(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == tt.path {
-					w.WriteHeader(tt.status)
-					_, _ = fmt.Fprint(w, tt.body)
-					return
-				}
-				_, _ = fmt.Fprint(w, responses[r.URL.Path])
-			}))
-			defer server.Close()
-
-			baseURL, err := url.Parse(server.URL + "/")
-			require.NoError(t, err)
+			routes := map[string]http.HandlerFunc{}
+			for path, body := range responses {
+				routes[path] = respondJSON(body)
+			}
+			routes[tt.path] = respond(tt.status, tt.body)
 
 			cfg := config.Config{
 				Repositories:             []string{"myOrg/myRepo"},
@@ -114,9 +95,8 @@ func TestCollectDoesNotPanic(t *testing.T) {
 				FetchOrgReposConcurrency: 1,
 				FetchUsersConcurrency:    1,
 			}
-			e := newTestExporter(cfg)
+			e := newMockExporter(t, cfg, routes)
 			e.APIMetrics = AddMetrics(&cfg)
-			e.Client = newTestClient(t, baseURL)
 
 			ch := make(chan prometheus.Metric, 100)
 			assert.NotPanics(t, func() { e.Collect(ch) })

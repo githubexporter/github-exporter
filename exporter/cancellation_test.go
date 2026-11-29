@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
-	"net/url"
 	"sync"
 	"testing"
 	"time"
@@ -53,38 +51,25 @@ func TestFetchersCancelOnError(t *testing.T) {
 			}
 			list := `[{"name":"repo","full_name":"slow/repo","owner":{"login":"slow"}}]`
 
-			mux := http.NewServeMux()
-			mux.HandleFunc("GET /repos/bad/{repo}", fail)
-			mux.HandleFunc("GET /users/bad/repos", fail)
-			mux.HandleFunc("GET /orgs/bad/repos", fail)
-			mux.HandleFunc("GET /users/slow/repos", func(w http.ResponseWriter, _ *http.Request) {
-				_, _ = fmt.Fprint(w, list)
+			e := newMockExporter(t, cfg, map[string]http.HandlerFunc{
+				"GET /repos/bad/{repo}":  fail,
+				"GET /users/bad/repos":   fail,
+				"GET /orgs/bad/repos":    fail,
+				"GET /users/slow/repos":  respondJSON(list),
+				"GET /orgs/slow/repos":   respondJSON(list),
+				"GET /repos/slow/{repo}": respondJSON(`{"name":"repo","owner":{"login":"slow"}}`),
+				"GET /repos/slow/{repo}/pulls": func(w http.ResponseWriter, r *http.Request) {
+					once.Do(func() { close(pullsInFlight) })
+					select {
+					case <-r.Context().Done():
+					case <-time.After(blockFor):
+					}
+					_, _ = fmt.Fprint(w, "[]")
+				},
 			})
-			mux.HandleFunc("GET /orgs/slow/repos", func(w http.ResponseWriter, _ *http.Request) {
-				_, _ = fmt.Fprint(w, list)
-			})
-			mux.HandleFunc("GET /repos/slow/{repo}", func(w http.ResponseWriter, _ *http.Request) {
-				_, _ = fmt.Fprint(w, `{"name":"repo","owner":{"login":"slow"}}`)
-			})
-			mux.HandleFunc("GET /repos/slow/{repo}/pulls", func(w http.ResponseWriter, r *http.Request) {
-				once.Do(func() { close(pullsInFlight) })
-				select {
-				case <-r.Context().Done():
-				case <-time.After(blockFor):
-				}
-				_, _ = fmt.Fprint(w, "[]")
-			})
-
-			server := httptest.NewServer(mux)
-			defer server.Close()
-			baseURL, err := url.Parse(server.URL + "/")
-			require.NoError(t, err)
-
-			e := newTestExporter(cfg)
-			e.Client = newTestClient(t, baseURL)
 
 			start := time.Now()
-			_, err = fetch(e, context.Background())
+			_, err := fetch(e, context.Background())
 			elapsed := time.Since(start)
 
 			require.Error(t, err)

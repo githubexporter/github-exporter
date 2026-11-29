@@ -2,17 +2,12 @@ package exporter
 
 import (
 	"context"
-	"fmt"
 	"net/http"
-	"net/http/httptest"
-	"net/url"
-	"strings"
 	"sync"
 	"testing"
 
 	"github.com/githubexporter/github-exporter/config"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // TestRateLimitRefreshDuringScrape checks that replacing the client after a
@@ -21,20 +16,13 @@ import (
 func TestRateLimitRefreshDuringScrape(t *testing.T) {
 	// Refreshed clients are built from APIURL, so they use GitHub Enterprise
 	// paths and fetch an installation token first.
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch strings.TrimPrefix(r.URL.Path, "/api/v3") {
-		case "/app/installations/1/access_tokens":
-			w.WriteHeader(http.StatusCreated)
-			_, _ = fmt.Fprint(w, `{"token":"test","expires_at":"2099-01-01T00:00:00Z"}`)
-		case "/repos/owner/repo":
-			_, _ = fmt.Fprint(w, `{"name":"repo","owner":{"login":"owner"}}`)
-		default:
-			_, _ = fmt.Fprint(w, "[]")
-		}
-	}))
-	defer server.Close()
-	baseURL, err := url.Parse(server.URL + "/")
-	require.NoError(t, err)
+	routes := map[string]http.HandlerFunc{}
+	for _, prefix := range []string{"", "/api/v3"} {
+		routes["POST "+prefix+"/app/installations/1/access_tokens"] = respond(http.StatusCreated, `{"token":"test","expires_at":"2099-01-01T00:00:00Z"}`)
+		routes["GET "+prefix+"/repos/owner/repo"] = respondJSON(`{"name":"repo","owner":{"login":"owner"}}`)
+		routes["GET "+prefix+"/repos/owner/repo/pulls"] = respondJSON("[]")
+	}
+	baseURL := newMockGitHub(t, routes)
 
 	cfg := config.Config{
 		APIURL:                baseURL,
