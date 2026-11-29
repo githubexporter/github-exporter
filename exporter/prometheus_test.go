@@ -16,6 +16,7 @@ import (
 	"github.com/githubexporter/github-exporter/config"
 	"github.com/google/go-github/v76/github"
 	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -259,4 +260,43 @@ func TestRateLimitRefresh(t *testing.T) {
 
 		assert.NotSame(t, original, e.Client, "expected client to be replaced after rate limit refresh")
 	})
+}
+
+// TestRateLimitAccountNameLabel checks that account_name is only added to the
+// rate limit metrics when ACCOUNT_NAME is set.
+func TestRateLimitAccountNameLabel(t *testing.T) {
+	rates := []RateLimit{{Resource: "core", Limit: 5000, Remaining: 100, Reset: 1}}
+
+	tests := []struct {
+		name        string
+		accountName string
+		expected    map[string]string
+	}{
+		{"unset", "", map[string]string{"resource": "core"}},
+		{"set", "my-account", map[string]string{"resource": "core", "account_name": "my-account"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := config.Config{GitHubRateLimitEnabled: true, AccountName: tt.accountName}
+			e := newTestExporter(cfg)
+			e.APIMetrics = AddMetrics(&cfg)
+
+			ch := make(chan prometheus.Metric, 10)
+			require.NoError(t, e.processMetrics(nil, &rates, ch))
+			close(ch)
+
+			count := 0
+			for m := range ch {
+				var metric dto.Metric
+				require.NoError(t, m.Write(&metric))
+				labels := map[string]string{}
+				for _, l := range metric.GetLabel() {
+					labels[l.GetName()] = l.GetValue()
+				}
+				assert.Equal(t, tt.expected, labels)
+				count++
+			}
+			assert.Equal(t, 3, count)
+		})
+	}
 }
