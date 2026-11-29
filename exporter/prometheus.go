@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/go-github/v76/github"
@@ -142,7 +143,10 @@ func (e *Exporter) rateLimitRefresh(rates *[]RateLimit) {
 
 // getRepoMetrics fetches metrics for the configured repositories
 func (e *Exporter) getRepoMetrics(ctx context.Context) ([]*Datum, error) {
-	var data []*Datum
+	var (
+		data []*Datum
+		mu   sync.Mutex
+	)
 
 	gRepos, rCtx := errgroup.WithContext(ctx)
 	gRepos.SetLimit(e.FetchReposConcurrency)
@@ -166,7 +170,9 @@ func (e *Exporter) getRepoMetrics(ctx context.Context) ([]*Datum, error) {
 				return fmt.Errorf("parsing repository data: %v", err)
 			}
 
+			mu.Lock()
 			data = append(data, d)
+			mu.Unlock()
 			return nil
 		})
 	}
@@ -181,7 +187,10 @@ func (e *Exporter) getRepoMetrics(ctx context.Context) ([]*Datum, error) {
 
 // getUserMetrics fetches metrics for the configured users
 func (e *Exporter) getUserMetrics(ctx context.Context) ([]*Datum, error) {
-	var data []*Datum
+	var (
+		data []*Datum
+		mu   sync.Mutex
+	)
 
 	gUsers, uCtx := errgroup.WithContext(ctx)
 	gUsers.SetLimit(e.FetchUsersConcurrency)
@@ -200,7 +209,9 @@ func (e *Exporter) getUserMetrics(ctx context.Context) ([]*Datum, error) {
 					return fmt.Errorf("parsing user repository data: %v", err)
 				}
 
+				mu.Lock()
 				data = append(data, d)
+				mu.Unlock()
 			}
 			return nil
 		})
@@ -216,7 +227,10 @@ func (e *Exporter) getUserMetrics(ctx context.Context) ([]*Datum, error) {
 
 // getOrgMetrics fetches metrics for the configured organisations
 func (e *Exporter) getOrgMetrics(ctx context.Context) ([]*Datum, error) {
-	var data []*Datum
+	var (
+		data []*Datum
+		mu   sync.Mutex
+	)
 
 	gOrgs, oCtx := errgroup.WithContext(ctx)
 	gOrgs.SetLimit(e.FetchOrgsConcurrency)
@@ -239,7 +253,9 @@ func (e *Exporter) getOrgMetrics(ctx context.Context) ([]*Datum, error) {
 						return fmt.Errorf("parsing organisation repository data: %w", err)
 					}
 
+					mu.Lock()
 					data = append(data, d)
+					mu.Unlock()
 					return nil
 				})
 			}
