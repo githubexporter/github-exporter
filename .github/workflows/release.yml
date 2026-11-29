@@ -1,0 +1,128 @@
+# Builds and pushes the multi-arch release image to Docker Hub.
+# GitHub Actions equivalent of release-version.sh.
+#
+# Runs when a GitHub release is published. The release tag (vMAJOR.MINOR.PATCH)
+# is the image version, and it must point at a commit on master.
+# Pre-releases are ignored.
+
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  IMAGE: githubexporter/github-exporter
+
+jobs:
+  release:
+    name: Build and push image
+    if: ${{ !github.event.release.prerelease && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: release
+      url: https://hub.docker.com/r/githubexporter/github-exporter/tags
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check tagged commit is on master
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::Release commit $GITHUB_SHA is not on master."
+            exit 1
+          fi
+
+      - name: Read and validate versions
+        id: versions
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag is in the wrong format. Expected vMAJOR.MINOR.PATCH."
+            exit 1
+          fi
+          version=$TAG
+          echo "Version: $version"
+
+          # Use the toolchain version, falling back to the go version if toolchain is omitted.
+          go_version=$(awk '$1 == "toolchain" { t = $2 } $1 == "go" { g = $2 } END { v = (t != "" ? t : g); sub(/^go/, "", v); print v }' go.mod)
+          echo "Go Version: $go_version"
+          if ! [[ "$go_version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "::error::Go Version ($go_version) is in the wrong format."
+            exit 1
+          fi
+
+          {
+            echo "version=$version"
+            echo "go-version=$go_version"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Check version is not already published
+        env:
+          VERSION: ${{ steps.versions.outputs.version }}
+        run: |
+          if output=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" 2>&1); then
+            echo "::error::Image for version ($VERSION) already exists on the registry. Publish a release with a new tag."
+            exit 1
+          elif grep -qi 'not found' <<< "$output"; then
+            echo "No existing image for $VERSION. Continuing."
+          else
+            echo "::error::Could not check the registry for ${IMAGE}:${VERSION}:"
+            echo "$output"
+            exit 1
+          fi
+
+      - name: Build and push image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          no-cache: true
+          pull: true
+          provenance: mode=max
+          sbom: true
+          build-args: |
+            GOLANG_VERSION=${{ steps.versions.outputs.go-version }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.versions.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ steps.versions.outputs.version }}
+
+      - name: Summary
+        env:
+          VERSION: ${{ steps.versions.outputs.version }}
+          GO_VERSION: ${{ steps.versions.outputs.go-version }}
+        run: |
+          {
+            echo "### Released ${IMAGE}:${VERSION}"
+            echo "- Release: ${GITHUB_REF_NAME}"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Go: ${GO_VERSION}"
+            echo "- Tags: \`latest\`, \`${VERSION}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

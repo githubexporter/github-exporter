@@ -14,7 +14,6 @@ RUN go mod download \
 
 FROM gcr.io/distroless/static AS runtime
 
-ADD VERSION .
 COPY --from=build /bin/main /bin/main
 ENV LISTEN_PORT=9171
 EXPOSE $LISTEN_PORT
