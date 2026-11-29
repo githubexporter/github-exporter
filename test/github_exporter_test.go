@@ -19,7 +19,7 @@ import (
 
 func TestHomepage(t *testing.T) {
 	test, collector := apiTest(withConfig())
-	defer prometheus.Unregister(&collector)
+	defer prometheus.Unregister(collector)
 
 	test.Get("/").
 		Expect(t).
@@ -30,7 +30,7 @@ func TestHomepage(t *testing.T) {
 
 func TestGithubExporter(t *testing.T) {
 	test, collector := apiTest(withConfig())
-	defer prometheus.Unregister(&collector)
+	defer prometheus.Unregister(collector)
 
 	test.Mocks(
 		githubRepos(),
@@ -92,7 +92,7 @@ func TestGithubExporter(t *testing.T) {
 func TestGithubExporterReleasesDisabled(t *testing.T) {
 	t.Setenv("FETCH_REPO_RELEASES_ENABLED", "false")
 	test, collector := apiTest(withConfig())
-	defer prometheus.Unregister(&collector)
+	defer prometheus.Unregister(collector)
 
 	test.Mocks(
 		githubRepos(),
@@ -119,7 +119,7 @@ func TestGithubExporterOrgWatchers(t *testing.T) {
 	conf.Repositories = nil
 	conf.Users = nil
 	test, collector := apiTest(conf)
-	defer prometheus.Unregister(&collector)
+	defer prometheus.Unregister(collector)
 
 	test.Mocks(
 		githubOrgRepos(),
@@ -137,7 +137,7 @@ func TestGithubExporterOrgWatchers(t *testing.T) {
 
 func TestGithubExporterHttpErrorHandling(t *testing.T) {
 	test, collector := apiTest(withConfig())
-	defer prometheus.Unregister(&collector)
+	defer prometheus.Unregister(collector)
 
 	// Test that the exporter returns when an error occurs
 	// Ideally a new gauge should be added to keep track of scrape errors
@@ -153,8 +153,8 @@ func TestGithubExporterHttpErrorHandling(t *testing.T) {
 		End()
 }
 
-func apiTest(conf config.Config) (*apitest.APITest, exporter.Exporter) {
-	exp := exporter.Exporter{
+func apiTest(conf config.Config) (*apitest.APITest, *exporter.Exporter) {
+	exp := &exporter.Exporter{
 		APIMetrics: exporter.AddMetrics(&conf),
 		Config:     conf,
 		Client:     github.NewClient(nil),

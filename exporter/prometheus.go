@@ -74,7 +74,7 @@ func (e *Exporter) getRateLimits(ctx context.Context) (*[]RateLimit, error) {
 	}
 
 	log.Debug("fetching rate limits")
-	rates, _, err := e.Client.RateLimit.Get(ctx)
+	rates, _, err := e.client().RateLimit.Get(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("fetching rate limits: %w", err)
 	}
@@ -135,7 +135,7 @@ func (e *Exporter) rateLimitRefresh(rates *[]RateLimit) {
 				return
 			}
 
-			e.Client = newClient
+			e.setClient(newClient)
 			return
 		}
 	}
@@ -160,7 +160,7 @@ func (e *Exporter) getRepoMetrics(ctx context.Context) ([]*Datum, error) {
 			}
 
 			log.Debugf("Fetching data for repository: %s", m)
-			repo, _, err := e.Client.Repositories.Get(rCtx, parts[0], parts[1])
+			repo, _, err := e.client().Repositories.Get(rCtx, parts[0], parts[1])
 			if err != nil {
 				return fmt.Errorf("fetching repository data: %v", err)
 			}
@@ -198,7 +198,7 @@ func (e *Exporter) getUserMetrics(ctx context.Context) ([]*Datum, error) {
 	for _, m := range e.Users {
 		gUsers.Go(func() error {
 			log.Debugf("Fetching data for user: %s", m)
-			repos, _, err := e.Client.Repositories.ListByUser(uCtx, m, nil)
+			repos, _, err := e.client().Repositories.ListByUser(uCtx, m, nil)
 			if err != nil {
 				return fmt.Errorf("fetching user data: %v", err)
 			}
@@ -238,7 +238,7 @@ func (e *Exporter) getOrgMetrics(ctx context.Context) ([]*Datum, error) {
 	for _, m := range e.Organisations {
 		gOrgs.Go(func() error {
 			log.Debugf("Fetching data for organisation: %s", m)
-			repos, _, err := e.Client.Repositories.ListByOrg(oCtx, m, nil)
+			repos, _, err := e.client().Repositories.ListByOrg(oCtx, m, nil)
 			if err != nil {
 				return fmt.Errorf("fetching organisation data: %v", err)
 			}
@@ -280,7 +280,7 @@ func (e *Exporter) getOrgMetrics(ctx context.Context) ([]*Datum, error) {
 // endpoints omit fields such as subscribers_count
 func (e *Exporter) parseListedRepo(ctx context.Context, repo *github.Repository) (*Datum, error) {
 	log.Debugf("Fetching data for repository: %s", repo.GetFullName())
-	fullRepo, _, err := e.Client.Repositories.Get(ctx, repo.GetOwner().GetLogin(), repo.GetName())
+	fullRepo, _, err := e.client().Repositories.Get(ctx, repo.GetOwner().GetLogin(), repo.GetName())
 	if err != nil {
 		return nil, fmt.Errorf("fetching repository data: %w", err)
 	}
@@ -297,7 +297,7 @@ func (e *Exporter) parseRepo(ctx context.Context, repo github.Repository) (*Datu
 
 	if e.FetchRepoReleasesEnabled {
 		log.Debugf("Fetching releases for repository: %s/%s", repoOwner, repoName)
-		rel, _, err := e.Client.Repositories.ListReleases(ctx, repoOwner, repoName, nil)
+		rel, _, err := e.client().Repositories.ListReleases(ctx, repoOwner, repoName, nil)
 		if err != nil {
 			return nil, fmt.Errorf("listing releases: %w", err)
 		}
@@ -324,7 +324,7 @@ func (e *Exporter) parseRepo(ctx context.Context, repo github.Repository) (*Datu
 	}
 
 	log.Debugf("Fetching pull requests for repository: %s/%s", repoOwner, repoName)
-	pullRequests, _, err := e.Client.PullRequests.List(ctx, repoOwner, repoName, nil)
+	pullRequests, _, err := e.client().PullRequests.List(ctx, repoOwner, repoName, nil)
 	if err != nil {
 		return nil, fmt.Errorf("fetching pull requests: %w", err)
 	}
