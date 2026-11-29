@@ -21,5 +21,5 @@ func main() {
 		log.Fatalf("Error initializing exporter: %v", err)
 	}
 
-	http.NewServer(*exp).Start()
+	http.NewServer(exp).Start()
 }
