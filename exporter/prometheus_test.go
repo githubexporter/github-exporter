@@ -135,7 +135,7 @@ func TestRateLimitRefresh(t *testing.T) {
 		e := newTestExporter(cfg)
 		original := e.Client
 
-		e.rateLimitRefresh(&atThreshold)
+		e.rateLimitRefresh(atThreshold)
 
 		assert.Same(t, original, e.Client)
 	})
@@ -146,7 +146,7 @@ func TestRateLimitRefresh(t *testing.T) {
 		e := newTestExporter(cfg)
 		original := e.Client
 
-		e.rateLimitRefresh(&atThreshold)
+		e.rateLimitRefresh(atThreshold)
 
 		assert.Same(t, original, e.Client)
 	})
@@ -168,7 +168,7 @@ func TestRateLimitRefresh(t *testing.T) {
 		e := newTestExporter(cfg)
 		original := e.Client
 
-		e.rateLimitRefresh(&aboveThreshold)
+		e.rateLimitRefresh(aboveThreshold)
 
 		assert.Same(t, original, e.Client)
 	})
@@ -179,7 +179,7 @@ func TestRateLimitRefresh(t *testing.T) {
 		e := newTestExporter(cfg)
 		original := e.Client
 
-		e.rateLimitRefresh(&noCoreEntry)
+		e.rateLimitRefresh(noCoreEntry)
 
 		assert.Same(t, original, e.Client)
 	})
@@ -191,7 +191,7 @@ func TestRateLimitRefresh(t *testing.T) {
 		e := newTestExporter(cfg)
 		original := e.Client
 
-		e.rateLimitRefresh(&atThreshold)
+		e.rateLimitRefresh(atThreshold)
 
 		assert.Same(t, original, e.Client)
 	})
@@ -203,7 +203,7 @@ func TestRateLimitRefresh(t *testing.T) {
 		e := newTestExporter(cfg)
 		original := e.Client
 
-		e.rateLimitRefresh(&belowThreshold)
+		e.rateLimitRefresh(belowThreshold)
 
 		assert.Same(t, original, e.Client)
 	})
@@ -214,13 +214,13 @@ func TestRateLimitRefresh(t *testing.T) {
 		cfg.GitHubApp = true
 		cfg.GitHubAppConfig = &config.GitHubAppConfig{
 			GitHubAppKeyPath:        "/nonexistent/key.pem",
-			GitHubAppId:             1,
-			GitHubAppInstallationId: 1,
+			GitHubAppID:             1,
+			GitHubAppInstallationID: 1,
 		}
 		e := newTestExporter(cfg)
 		original := e.Client
 
-		e.rateLimitRefresh(&atThreshold)
+		e.rateLimitRefresh(atThreshold)
 
 		assert.Same(t, original, e.Client)
 	})
@@ -232,13 +232,13 @@ func TestRateLimitRefresh(t *testing.T) {
 		cfg.GitHubApp = true
 		cfg.GitHubAppConfig = &config.GitHubAppConfig{
 			GitHubAppKeyPath:        keyPath,
-			GitHubAppId:             1,
-			GitHubAppInstallationId: 1,
+			GitHubAppID:             1,
+			GitHubAppInstallationID: 1,
 		}
 		e := newTestExporter(cfg)
 		original := e.Client
 
-		e.rateLimitRefresh(&atThreshold)
+		e.rateLimitRefresh(atThreshold)
 
 		assert.NotSame(t, original, e.Client, "expected client to be replaced after rate limit refresh")
 	})
@@ -250,13 +250,13 @@ func TestRateLimitRefresh(t *testing.T) {
 		cfg.GitHubApp = true
 		cfg.GitHubAppConfig = &config.GitHubAppConfig{
 			GitHubAppKeyPath:        keyPath,
-			GitHubAppId:             1,
-			GitHubAppInstallationId: 1,
+			GitHubAppID:             1,
+			GitHubAppInstallationID: 1,
 		}
 		e := newTestExporter(cfg)
 		original := e.Client
 
-		e.rateLimitRefresh(&belowThreshold)
+		e.rateLimitRefresh(belowThreshold)
 
 		assert.NotSame(t, original, e.Client, "expected client to be replaced after rate limit refresh")
 	})
@@ -282,7 +282,7 @@ func TestRateLimitAccountNameLabel(t *testing.T) {
 			e.APIMetrics = AddMetrics(&cfg)
 
 			ch := make(chan prometheus.Metric, 10)
-			require.NoError(t, e.processMetrics(nil, &rates, ch))
+			e.processMetrics(nil, rates, ch)
 			close(ch)
 
 			count := 0

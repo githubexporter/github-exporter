@@ -37,52 +37,48 @@ func (e *Exporter) setClient(c *github.Client) {
 	e.Client = c
 }
 
-// Data is used to store an array of Datums.
-// This is useful for the JSON array detection
-type Data []Datum
-
-// Datum is used to store data from all the relevant endpoints in the API
+// Datum holds the data gathered for a single repository
 type Datum struct {
-	Name       string  `json:"name"`
-	Owner      User    `json:"owner"`
-	License    License `json:"license"`
-	Language   string  `json:"language"`
-	Archived   bool    `json:"archived"`
-	Private    bool    `json:"private"`
-	Fork       bool    `json:"fork"`
-	Forks      int     `json:"forks"`
-	Stars      int     `json:"stargazers_count"`
-	OpenIssues int     `json:"open_issues"`
-	Watchers   int     `json:"subscribers_count"`
-	Size       int     `json:"size"`
+	Name       string
+	Owner      User
+	License    License
+	Language   string
+	Archived   bool
+	Private    bool
+	Fork       bool
+	Forks      int
+	Stars      int
+	OpenIssues int
+	Watchers   int
+	Size       int
 	Releases   []Release
 	Pulls      []Pull
 }
 
 type License struct {
-	Key string `json:"key"`
+	Key string
 }
 
 type Release struct {
-	Name   string  `json:"name"`
-	Assets []Asset `json:"assets"`
-	Tag    string  `json:"tag_name"`
+	Name   string
+	Assets []Asset
+	Tag    string
 }
 
 type Pull struct {
-	Url  string `json:"url"`
+	URL  string
 	User User
 }
 
 type User struct {
-	Login string `json:"login"`
+	Login string
 }
 
 type Asset struct {
-	Name      string `json:"name"`
-	Size      int    `json:"size"`
-	Downloads int    `json:"download_count"`
-	CreatedAt string `json:"created_at"`
+	Name      string
+	Size      int
+	Downloads int
+	CreatedAt string
 }
 
 // RateLimit is used to store rate limit data into a struct
