@@ -57,13 +57,13 @@ func TestFetchersCancelOnError(t *testing.T) {
 			mux.HandleFunc("GET /repos/bad/{repo}", fail)
 			mux.HandleFunc("GET /users/bad/repos", fail)
 			mux.HandleFunc("GET /orgs/bad/repos", fail)
-			mux.HandleFunc("GET /users/slow/repos", func(w http.ResponseWriter, r *http.Request) {
+			mux.HandleFunc("GET /users/slow/repos", func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = fmt.Fprint(w, list)
 			})
-			mux.HandleFunc("GET /orgs/slow/repos", func(w http.ResponseWriter, r *http.Request) {
+			mux.HandleFunc("GET /orgs/slow/repos", func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = fmt.Fprint(w, list)
 			})
-			mux.HandleFunc("GET /repos/slow/{repo}", func(w http.ResponseWriter, r *http.Request) {
+			mux.HandleFunc("GET /repos/slow/{repo}", func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = fmt.Fprint(w, `{"name":"repo","owner":{"login":"slow"}}`)
 			})
 			mux.HandleFunc("GET /repos/slow/{repo}/pulls", func(w http.ResponseWriter, r *http.Request) {
@@ -81,7 +81,7 @@ func TestFetchersCancelOnError(t *testing.T) {
 			require.NoError(t, err)
 
 			e := newTestExporter(cfg)
-			e.Client.BaseURL = baseURL
+			e.Client = newTestClient(t, baseURL)
 
 			start := time.Now()
 			_, err = fetch(e, context.Background())

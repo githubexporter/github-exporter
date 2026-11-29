@@ -14,7 +14,7 @@ import (
 	"testing"
 
 	"github.com/githubexporter/github-exporter/config"
-	"github.com/google/go-github/v76/github"
+	"github.com/google/go-github/v88/github"
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 	"github.com/stretchr/testify/assert"
@@ -40,10 +40,21 @@ func writeTempRSAKey(t *testing.T) string {
 }
 
 func newTestExporter(cfg config.Config) *Exporter {
+	// NewClient only fails on invalid options, and none are passed
+	client, _ := github.NewClient()
 	return &Exporter{
-		Client: github.NewClient(nil),
+		Client: client,
 		Config: cfg,
 	}
+}
+
+// newTestClient returns a GitHub client that sends requests to baseURL.
+func newTestClient(t *testing.T, baseURL *url.URL) *github.Client {
+	t.Helper()
+	u := baseURL.String()
+	client, err := github.NewClient(github.WithURLs(&u, &u))
+	require.NoError(t, err)
+	return client
 }
 
 // TestCollectDoesNotPanic checks that a scrape ends cleanly, with no metrics,
@@ -105,7 +116,7 @@ func TestCollectDoesNotPanic(t *testing.T) {
 			}
 			e := newTestExporter(cfg)
 			e.APIMetrics = AddMetrics(&cfg)
-			e.Client.BaseURL = baseURL
+			e.Client = newTestClient(t, baseURL)
 
 			ch := make(chan prometheus.Metric, 100)
 			assert.NotPanics(t, func() { e.Collect(ch) })

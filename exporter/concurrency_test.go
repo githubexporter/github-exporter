@@ -34,13 +34,13 @@ func newConcurrencyTestServer(t *testing.T, repoNames []string) *httptest.Server
 	mux.HandleFunc("GET /repos/owner/{repo}", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprint(w, repoJSON(r.PathValue("repo")))
 	})
-	mux.HandleFunc("GET /repos/owner/{repo}/pulls", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /repos/owner/{repo}/pulls", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = fmt.Fprint(w, "[]")
 	})
-	mux.HandleFunc("GET /users/owner/repos", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /users/owner/repos", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = fmt.Fprint(w, list)
 	})
-	mux.HandleFunc("GET /orgs/owner/repos", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /orgs/owner/repos", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = fmt.Fprint(w, list)
 	})
 
@@ -84,7 +84,7 @@ func TestFetchersWithConcurrency(t *testing.T) {
 	for name, fetch := range fetchers {
 		t.Run(name, func(t *testing.T) {
 			e := newTestExporter(cfg)
-			e.Client.BaseURL = baseURL
+			e.Client = newTestClient(t, baseURL)
 
 			data, err := fetch(e, context.Background())
 			require.NoError(t, err)

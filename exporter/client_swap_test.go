@@ -49,7 +49,7 @@ func TestRateLimitRefreshDuringScrape(t *testing.T) {
 		},
 	}
 	e := newTestExporter(cfg)
-	e.Client.BaseURL = baseURL
+	e.Client = newTestClient(t, baseURL)
 	original := e.Client
 
 	low := []RateLimit{{Resource: "core", Remaining: 1, Limit: 5000}}

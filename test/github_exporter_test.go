@@ -12,7 +12,7 @@ import (
 	"github.com/githubexporter/github-exporter/exporter"
 	"github.com/githubexporter/github-exporter/server"
 
-	"github.com/google/go-github/v76/github"
+	"github.com/google/go-github/v88/github"
 	"github.com/steinfletcher/apitest"
 )
 
@@ -148,10 +148,14 @@ func TestGithubExporterHttpErrorHandling(t *testing.T) {
 }
 
 func apiTest(conf config.Config) *apitest.APITest {
+	client, err := github.NewClient()
+	if err != nil {
+		panic(err)
+	}
 	exp := &exporter.Exporter{
 		APIMetrics: exporter.AddMetrics(&conf),
 		Config:     conf,
-		Client:     github.NewClient(nil),
+		Client:     client,
 	}
 	srv := server.NewServer(exp)
 
@@ -281,7 +285,7 @@ func readFile(path string) string {
 }
 
 func bodyContains(substr string) func(*http.Response, *http.Request) error {
-	return func(res *http.Response, req *http.Request) error {
+	return func(res *http.Response, _ *http.Request) error {
 		bytes, err := io.ReadAll(res.Body)
 		if err != nil {
 			panic(err)
@@ -295,7 +299,7 @@ func bodyContains(substr string) func(*http.Response, *http.Request) error {
 }
 
 func bodyNotContains(substr string) func(*http.Response, *http.Request) error {
-	return func(res *http.Response, req *http.Request) error {
+	return func(res *http.Response, _ *http.Request) error {
 		bytes, err := io.ReadAll(res.Body)
 		if err != nil {
 			panic(err)

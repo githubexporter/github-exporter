@@ -1,0 +1,27 @@
+version: "2"
+
+linters:
+  # Defaults (errcheck, govet, ineffassign, staticcheck, unused) plus:
+  enable:
+    - bodyclose
+    - contextcheck
+    - errorlint
+    - gosec
+    - misspell
+    - noctx
+    - revive
+    - unconvert
+
+  exclusions:
+    rules:
+      # apitest closes response bodies itself, and test fixtures use literal
+      # tokens and file paths
+      - path: _test\.go
+        linters:
+          - bodyclose
+          - gosec
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
