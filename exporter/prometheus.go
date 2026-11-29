@@ -62,13 +62,10 @@ func (e *Exporter) Collect(ch chan<- prometheus.Metric) {
 	e.rateLimitRefresh(r)
 
 	// Set prometheus gauge metrics using the data gathered
-	err = e.processMetrics(data, r, ch)
-	if err != nil {
-		log.Errorf("processing metrics: %v", err)
-	}
+	e.processMetrics(data, r, ch)
 }
 
-func (e *Exporter) getRateLimits(ctx context.Context) (*[]RateLimit, error) {
+func (e *Exporter) getRateLimits(ctx context.Context) ([]RateLimit, error) {
 	if !e.GitHubRateLimitEnabled {
 		return nil, nil
 	}
@@ -112,15 +109,15 @@ func (e *Exporter) getRateLimits(ctx context.Context) (*[]RateLimit, error) {
 		rls = append(rls, r)
 	}
 
-	return &rls, nil
+	return rls, nil
 }
 
-func (e *Exporter) rateLimitRefresh(rates *[]RateLimit) {
-	if e.GitHubRateLimit <= 0 || rates == nil {
+func (e *Exporter) rateLimitRefresh(rates []RateLimit) {
+	if e.GitHubRateLimit <= 0 {
 		return
 	}
 
-	for _, rl := range *rates {
+	for _, rl := range rates {
 		if rl.Resource == "core" && rl.Remaining <= e.GitHubRateLimit {
 			log.Infof("GitHub API core rate limit is low (%.0f remaining, threshold: %.0f)", rl.Remaining, e.GitHubRateLimit)
 			if !e.GitHubApp {
@@ -162,12 +159,12 @@ func (e *Exporter) getRepoMetrics(ctx context.Context) ([]*Datum, error) {
 			log.Debugf("Fetching data for repository: %s", m)
 			repo, _, err := e.client().Repositories.Get(rCtx, parts[0], parts[1])
 			if err != nil {
-				return fmt.Errorf("fetching repository data: %v", err)
+				return fmt.Errorf("fetching repository data: %w", err)
 			}
 
 			d, err := e.parseRepo(rCtx, *repo)
 			if err != nil {
-				return fmt.Errorf("parsing repository data: %v", err)
+				return fmt.Errorf("parsing repository data: %w", err)
 			}
 
 			mu.Lock()
@@ -179,7 +176,7 @@ func (e *Exporter) getRepoMetrics(ctx context.Context) ([]*Datum, error) {
 
 	err := gRepos.Wait()
 	if err != nil {
-		return nil, fmt.Errorf("processing repositories: %v", err)
+		return nil, fmt.Errorf("processing repositories: %w", err)
 	}
 
 	return data, nil
@@ -200,13 +197,13 @@ func (e *Exporter) getUserMetrics(ctx context.Context) ([]*Datum, error) {
 			log.Debugf("Fetching data for user: %s", m)
 			repos, _, err := e.client().Repositories.ListByUser(uCtx, m, nil)
 			if err != nil {
-				return fmt.Errorf("fetching user data: %v", err)
+				return fmt.Errorf("fetching user data: %w", err)
 			}
 
 			for _, repo := range repos {
 				d, err := e.parseListedRepo(uCtx, repo)
 				if err != nil {
-					return fmt.Errorf("parsing user repository data: %v", err)
+					return fmt.Errorf("parsing user repository data: %w", err)
 				}
 
 				mu.Lock()
@@ -219,7 +216,7 @@ func (e *Exporter) getUserMetrics(ctx context.Context) ([]*Datum, error) {
 
 	err := gUsers.Wait()
 	if err != nil {
-		return nil, fmt.Errorf("processing users: %v", err)
+		return nil, fmt.Errorf("processing users: %w", err)
 	}
 
 	return data, nil
@@ -240,7 +237,7 @@ func (e *Exporter) getOrgMetrics(ctx context.Context) ([]*Datum, error) {
 			log.Debugf("Fetching data for organisation: %s", m)
 			repos, _, err := e.client().Repositories.ListByOrg(oCtx, m, nil)
 			if err != nil {
-				return fmt.Errorf("fetching organisation data: %v", err)
+				return fmt.Errorf("fetching organisation data: %w", err)
 			}
 
 			gRepos, rCtx := errgroup.WithContext(oCtx)
@@ -262,7 +259,7 @@ func (e *Exporter) getOrgMetrics(ctx context.Context) ([]*Datum, error) {
 
 			err = gRepos.Wait()
 			if err != nil {
-				return fmt.Errorf("processing organisation repositories: %v", err)
+				return fmt.Errorf("processing organisation repositories: %w", err)
 			}
 			return nil
 		})
@@ -270,7 +267,7 @@ func (e *Exporter) getOrgMetrics(ctx context.Context) ([]*Datum, error) {
 
 	err := gOrgs.Wait()
 	if err != nil {
-		return nil, fmt.Errorf("processing organisations: %v", err)
+		return nil, fmt.Errorf("processing organisations: %w", err)
 	}
 
 	return data, nil
@@ -330,7 +327,7 @@ func (e *Exporter) parseRepo(ctx context.Context, repo github.Repository) (*Datu
 	}
 	for _, pr := range pullRequests {
 		p := Pull{
-			Url: pr.GetURL(),
+			URL: pr.GetURL(),
 			User: User{
 				Login: pr.GetUser().GetLogin(),
 			},

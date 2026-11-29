@@ -3,7 +3,7 @@ package main
 import (
 	"github.com/githubexporter/github-exporter/config"
 	"github.com/githubexporter/github-exporter/exporter"
-	"github.com/githubexporter/github-exporter/http"
+	"github.com/githubexporter/github-exporter/server"
 
 	log "github.com/sirupsen/logrus"
 )
@@ -21,5 +21,7 @@ func main() {
 		log.Fatalf("Error initializing exporter: %v", err)
 	}
 
-	http.NewServer(exp).Start()
+	if err := server.NewServer(exp).Start(); err != nil {
+		log.Fatalf("Error running HTTP server: %v", err)
+	}
 }

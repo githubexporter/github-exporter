@@ -14,12 +14,16 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
+// DefaultAPIURL is the public GitHub API, used unless API_URL points at a
+// GitHub Enterprise Server instance. Keep in sync with Config.APIURL's default.
+const DefaultAPIURL = "https://api.github.com"
+
 // Config struct holds runtime configuration required for the application
 type Config struct {
 	MetricsPath              string   `envconfig:"METRICS_PATH" required:"false" default:"/metrics"`
 	ListenPort               string   `envconfig:"LISTEN_PORT" required:"false" default:"9171"`
 	LogLevel                 string   `envconfig:"LOG_LEVEL" required:"false" default:"INFO"`
-	ApiUrl                   *url.URL `envconfig:"API_URL" required:"false" default:"https://api.github.com"`
+	APIURL                   *url.URL `envconfig:"API_URL" required:"false" default:"https://api.github.com"`
 	Repositories             []string `envconfig:"REPOS" required:"false"`
 	Organisations            []string `envconfig:"ORGS" required:"false"`
 	Users                    []string `envconfig:"USERS" required:"false"`
@@ -40,22 +44,21 @@ type Config struct {
 
 type GitHubAppConfig struct {
 	GitHubAppKeyPath        string `envconfig:"GITHUB_APP_KEY_PATH" required:"false" default:""`
-	GitHubAppId             int64  `envconfig:"GITHUB_APP_ID" required:"false" default:""`
-	GitHubAppInstallationId int64  `envconfig:"GITHUB_APP_INSTALLATION_ID" required:"false" default:""`
+	GitHubAppID             int64  `envconfig:"GITHUB_APP_ID" required:"false" default:""`
+	GitHubAppInstallationID int64  `envconfig:"GITHUB_APP_INSTALLATION_ID" required:"false" default:""`
 }
 
 // Init populates the Config struct based on environmental runtime configuration
 func Init() (*Config, error) {
-
 	var cfg Config
 	if err := envconfig.Process("", &cfg); err != nil {
-		return nil, fmt.Errorf("processing envconfig: %v", err)
+		return nil, fmt.Errorf("processing envconfig: %w", err)
 	}
 
 	// Parse and set log level
 	level, err := log.ParseLevel(cfg.LogLevel)
 	if err != nil {
-		return nil, fmt.Errorf("parsing log level: %v", err)
+		return nil, fmt.Errorf("parsing log level: %w", err)
 	}
 	log.SetLevel(level)
 
@@ -68,7 +71,7 @@ func Init() (*Config, error) {
 	if cfg.GitHubApp {
 		var appCfg GitHubAppConfig
 		if err := envconfig.Process("", &appCfg); err != nil {
-			return nil, fmt.Errorf("processing GitHub App envconfig: %v", err)
+			return nil, fmt.Errorf("processing GitHub App envconfig: %w", err)
 		}
 		cfg.GitHubAppConfig = &appCfg
 	}
@@ -77,7 +80,7 @@ func Init() (*Config, error) {
 	if cfg.GithubToken == "" && cfg.GithubTokenFile != "" {
 		tokenBytes, err := os.ReadFile(cfg.GithubTokenFile)
 		if err != nil {
-			return nil, fmt.Errorf("reading GitHub token from file: %v", err)
+			return nil, fmt.Errorf("reading GitHub token from file: %w", err)
 		}
 		cfg.GithubToken = strings.TrimSpace(string(tokenBytes))
 	}
@@ -92,16 +95,16 @@ func (c *Config) GetClient() (*github.Client, error) {
 	if c.GitHubApp {
 		itr, err := ghinstallation.NewKeyFromFile(
 			transport,
-			c.GitHubAppId,
-			c.GitHubAppInstallationId,
+			c.GitHubAppID,
+			c.GitHubAppInstallationID,
 			c.GitHubAppKeyPath,
 		)
 		if err != nil {
-			return nil, fmt.Errorf("creating GitHub App installation transport: %v", err)
+			return nil, fmt.Errorf("creating GitHub App installation transport: %w", err)
 		}
 
-		if c.ApiUrl != nil && c.ApiUrl.String() != "https://api.github.com" {
-			itr.BaseURL = c.ApiUrl.String()
+		if c.APIURL != nil && c.APIURL.String() != DefaultAPIURL {
+			itr.BaseURL = c.APIURL.String()
 		}
 
 		transport = itr
@@ -113,9 +116,9 @@ func (c *Config) GetClient() (*github.Client, error) {
 
 	client := github.NewClient(paginator)
 
-	if c.ApiUrl != nil && c.ApiUrl.String() != "https://api.github.com" {
+	if c.APIURL != nil && c.APIURL.String() != DefaultAPIURL {
 		// Don't need to validate error as it's checked in envconfig
-		client, _ = client.WithEnterpriseURLs(c.ApiUrl.String(), c.ApiUrl.String())
+		client, _ = client.WithEnterpriseURLs(c.APIURL.String(), c.APIURL.String())
 	}
 
 	if c.GithubToken != "" {

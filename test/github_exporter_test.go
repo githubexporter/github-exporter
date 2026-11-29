@@ -10,16 +10,14 @@ import (
 
 	"github.com/githubexporter/github-exporter/config"
 	"github.com/githubexporter/github-exporter/exporter"
-	web "github.com/githubexporter/github-exporter/http"
+	"github.com/githubexporter/github-exporter/server"
 
 	"github.com/google/go-github/v76/github"
-	"github.com/prometheus/client_golang/prometheus"
 	"github.com/steinfletcher/apitest"
 )
 
 func TestHomepage(t *testing.T) {
-	test, collector := apiTest(withConfig())
-	defer prometheus.Unregister(collector)
+	test := apiTest(withConfig())
 
 	test.Get("/").
 		Expect(t).
@@ -29,8 +27,7 @@ func TestHomepage(t *testing.T) {
 }
 
 func TestGithubExporter(t *testing.T) {
-	test, collector := apiTest(withConfig())
-	defer prometheus.Unregister(collector)
+	test := apiTest(withConfig())
 
 	test.Mocks(
 		githubRepos(),
@@ -91,8 +88,7 @@ func TestGithubExporter(t *testing.T) {
 
 func TestGithubExporterReleasesDisabled(t *testing.T) {
 	t.Setenv("FETCH_REPO_RELEASES_ENABLED", "false")
-	test, collector := apiTest(withConfig())
-	defer prometheus.Unregister(collector)
+	test := apiTest(withConfig())
 
 	test.Mocks(
 		githubRepos(),
@@ -118,8 +114,7 @@ func TestGithubExporterOrgWatchers(t *testing.T) {
 	conf := withConfig()
 	conf.Repositories = nil
 	conf.Users = nil
-	test, collector := apiTest(conf)
-	defer prometheus.Unregister(collector)
+	test := apiTest(conf)
 
 	test.Mocks(
 		githubOrgRepos(),
@@ -136,8 +131,7 @@ func TestGithubExporterOrgWatchers(t *testing.T) {
 }
 
 func TestGithubExporterHttpErrorHandling(t *testing.T) {
-	test, collector := apiTest(withConfig())
-	defer prometheus.Unregister(collector)
+	test := apiTest(withConfig())
 
 	// Test that the exporter returns when an error occurs
 	// Ideally a new gauge should be added to keep track of scrape errors
@@ -153,17 +147,17 @@ func TestGithubExporterHttpErrorHandling(t *testing.T) {
 		End()
 }
 
-func apiTest(conf config.Config) (*apitest.APITest, *exporter.Exporter) {
+func apiTest(conf config.Config) *apitest.APITest {
 	exp := &exporter.Exporter{
 		APIMetrics: exporter.AddMetrics(&conf),
 		Config:     conf,
 		Client:     github.NewClient(nil),
 	}
-	server := web.NewServer(exp)
+	srv := server.NewServer(exp)
 
 	return apitest.New().
 		Report(apitest.SequenceDiagram()).
-		Handler(server.Handler), exp
+		Handler(srv.Handler)
 }
 
 func withConfig() config.Config {

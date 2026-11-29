@@ -29,7 +29,7 @@ func TestConfig(t *testing.T) {
 				MetricsPath: "/metrics",
 				ListenPort:  "9171",
 				LogLevel:    "INFO",
-				ApiUrl: &url.URL{
+				APIURL: &url.URL{
 					Scheme: "https",
 					Host:   "api.github.com",
 				},
@@ -75,7 +75,7 @@ func TestConfig(t *testing.T) {
 				MetricsPath: "/otherendpoint",
 				ListenPort:  "1111",
 				LogLevel:    "DEBUG",
-				ApiUrl: &url.URL{
+				APIURL: &url.URL{
 					Scheme: "https",
 					Host:   "example.com",
 				},
@@ -116,7 +116,7 @@ func TestConfig(t *testing.T) {
 				MetricsPath: "/metrics",
 				ListenPort:  "9171",
 				LogLevel:    "INFO",
-				ApiUrl: &url.URL{
+				APIURL: &url.URL{
 					Scheme: "https",
 					Host:   "api.github.com",
 				},
@@ -144,7 +144,7 @@ func TestConfig(t *testing.T) {
 			envVars: map[string]string{
 				"API_URL": "://invalid-url",
 			},
-			expectedErr: errors.New("processing envconfig: envconfig.Process: assigning API_URL to ApiUrl: converting '://invalid-url' to type url.URL. details: parse \"://invalid-url\": missing protocol scheme"),
+			expectedErr: errors.New("processing envconfig: envconfig.Process: assigning API_URL to APIURL: converting '://invalid-url' to type url.URL. details: parse \"://invalid-url\": missing protocol scheme"),
 		},
 		{
 			name:        "invalid github app id",
@@ -153,7 +153,7 @@ func TestConfig(t *testing.T) {
 				"GITHUB_APP":    "true",
 				"GITHUB_APP_ID": "not-an-integer",
 			},
-			expectedErr: errors.New("processing GitHub App envconfig: envconfig.Process: assigning GITHUB_APP_ID to GitHubAppId: converting 'not-an-integer' to type int64. details: strconv.ParseInt: parsing \"not-an-integer\": invalid syntax"),
+			expectedErr: errors.New("processing GitHub App envconfig: envconfig.Process: assigning GITHUB_APP_ID to GitHubAppID: converting 'not-an-integer' to type int64. details: strconv.ParseInt: parsing \"not-an-integer\": invalid syntax"),
 		},
 		{
 			name:        "invalid log level",
@@ -180,7 +180,11 @@ func TestConfig(t *testing.T) {
 
 			cfg, err := Init()
 
-			assert.Equal(t, tt.expectedErr, err)
+			if tt.expectedErr != nil {
+				assert.EqualError(t, err, tt.expectedErr.Error())
+			} else {
+				assert.NoError(t, err)
+			}
 			assert.Equal(t, tt.expectedCfg, cfg)
 		})
 	}

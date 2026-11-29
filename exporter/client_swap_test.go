@@ -19,7 +19,7 @@ import (
 // low rate limit is safe while another scrape is using it. Prometheus can run
 // Collect concurrently for overlapping scrapes. Run with -race.
 func TestRateLimitRefreshDuringScrape(t *testing.T) {
-	// Refreshed clients are built from ApiUrl, so they use GitHub Enterprise
+	// Refreshed clients are built from APIURL, so they use GitHub Enterprise
 	// paths and fetch an installation token first.
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch strings.TrimPrefix(r.URL.Path, "/api/v3") {
@@ -37,15 +37,15 @@ func TestRateLimitRefreshDuringScrape(t *testing.T) {
 	require.NoError(t, err)
 
 	cfg := config.Config{
-		ApiUrl:                baseURL,
+		APIURL:                baseURL,
 		Repositories:          []string{"owner/repo"},
 		FetchReposConcurrency: 1,
 		GitHubRateLimit:       100,
 		GitHubApp:             true,
 		GitHubAppConfig: &config.GitHubAppConfig{
 			GitHubAppKeyPath:        writeTempRSAKey(t),
-			GitHubAppId:             1,
-			GitHubAppInstallationId: 1,
+			GitHubAppID:             1,
+			GitHubAppInstallationID: 1,
 		},
 	}
 	e := newTestExporter(cfg)
@@ -63,7 +63,7 @@ func TestRateLimitRefreshDuringScrape(t *testing.T) {
 	})
 	wg.Go(func() {
 		for range 20 {
-			e.rateLimitRefresh(&low)
+			e.rateLimitRefresh(low)
 		}
 	})
 	wg.Wait()
