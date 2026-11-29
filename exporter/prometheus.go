@@ -165,7 +165,7 @@ func (e *Exporter) getRepoMetrics(ctx context.Context) ([]*Datum, error) {
 				return fmt.Errorf("fetching repository data: %v", err)
 			}
 
-			d, err := e.parseRepo(ctx, *repo)
+			d, err := e.parseRepo(rCtx, *repo)
 			if err != nil {
 				return fmt.Errorf("parsing repository data: %v", err)
 			}
@@ -204,7 +204,7 @@ func (e *Exporter) getUserMetrics(ctx context.Context) ([]*Datum, error) {
 			}
 
 			for _, repo := range repos {
-				d, err := e.parseListedRepo(ctx, repo)
+				d, err := e.parseListedRepo(uCtx, repo)
 				if err != nil {
 					return fmt.Errorf("parsing user repository data: %v", err)
 				}
@@ -243,7 +243,7 @@ func (e *Exporter) getOrgMetrics(ctx context.Context) ([]*Datum, error) {
 				return fmt.Errorf("fetching organisation data: %v", err)
 			}
 
-			gRepos, rCtx := errgroup.WithContext(ctx)
+			gRepos, rCtx := errgroup.WithContext(oCtx)
 			gRepos.SetLimit(e.FetchOrgReposConcurrency)
 
 			for _, repo := range repos {
