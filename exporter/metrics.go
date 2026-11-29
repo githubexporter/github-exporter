@@ -70,6 +70,10 @@ func AddMetrics(cfg *config.Config) map[string]*prometheus.Desc {
 
 	if cfg.GitHubRateLimitEnabled {
 		rateLimitLabels := []string{"resource"}
+		// Only add the account_name label when set, so existing series are unchanged
+		if cfg.AccountName != "" {
+			rateLimitLabels = append(rateLimitLabels, "account_name")
+		}
 		APIMetrics["Limit"] = prometheus.NewDesc(
 			prometheus.BuildFQName("github", "rate", "limit"),
 			"Number of API queries allowed in a 60 minute window",
@@ -132,9 +136,13 @@ func (e *Exporter) processMetrics(data []*Datum, rates *[]RateLimit, ch chan<- p
 	// Set Rate limit stats
 	if e.GitHubRateLimitEnabled && rates != nil {
 		for _, r := range *rates {
-			ch <- prometheus.MustNewConstMetric(e.APIMetrics["Limit"], prometheus.GaugeValue, r.Limit, r.Resource)
-			ch <- prometheus.MustNewConstMetric(e.APIMetrics["Remaining"], prometheus.GaugeValue, r.Remaining, r.Resource)
-			ch <- prometheus.MustNewConstMetric(e.APIMetrics["Reset"], prometheus.GaugeValue, r.Reset, r.Resource)
+			labels := []string{r.Resource}
+			if e.AccountName != "" {
+				labels = append(labels, e.AccountName)
+			}
+			ch <- prometheus.MustNewConstMetric(e.APIMetrics["Limit"], prometheus.GaugeValue, r.Limit, labels...)
+			ch <- prometheus.MustNewConstMetric(e.APIMetrics["Remaining"], prometheus.GaugeValue, r.Remaining, labels...)
+			ch <- prometheus.MustNewConstMetric(e.APIMetrics["Reset"], prometheus.GaugeValue, r.Reset, labels...)
 		}
 	}
 
