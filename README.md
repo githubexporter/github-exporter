@@ -172,9 +172,9 @@ make test
 ```
 
 ## Version Release Procedure
-Once a new pull request has been merged into `master` the following script should be executed locally. The script will trigger a new image build in docker hub with the new image having the tag `v<semantic-version>`. The version is taken from the `VERSION` file and must follow semantic versioning. For more information see [semver.org](https://semver.org/).
+Once a new pull request has been merged into `master`, publish a GitHub release targeting `master` with a tag of the form `v<semantic-version>` (e.g. `v2.6.0`). For more information see [semver.org](https://semver.org/). The [Release workflow](.github/workflows/release.yml) then builds the multi-arch image and pushes it to Docker Hub tagged with the release tag and `latest`. Pre-releases are not published.
 
-Prior to running the following command ensure the number has been increased to desired version in `VERSION`:
+To release manually instead, tag the latest `master` commit with the new version, push the tag, and run:
 
 ```bash
 ./release-version.sh

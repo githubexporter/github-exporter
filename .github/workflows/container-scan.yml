@@ -16,11 +16,19 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
+      # The current version is the highest vMAJOR.MINOR.PATCH tag.
       - name: Get Current Version
         id: get-current-version
         run: |
-          echo "version=$(cat VERSION)" >> $GITHUB_OUTPUT
+          version=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)
+          if [[ -z "$version" ]]; then
+            echo "::error::No vMAJOR.MINOR.PATCH tag found."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Run Trivy
         uses: aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec # master
