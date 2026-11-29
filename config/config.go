@@ -1,5 +1,3 @@
-// Package config loads the exporter's runtime configuration from the
-// environment and builds the GitHub API client from it.
 package config
 
 import (
