@@ -1,4 +1,3 @@
-// Command github-exporter serves GitHub repository metrics for Prometheus.
 package main
 
 import (

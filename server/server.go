@@ -1,4 +1,3 @@
-// Package server serves the exporter's metrics and landing page over HTTP.
 package server
 
 import (

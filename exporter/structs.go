@@ -1,5 +1,3 @@
-// Package exporter implements a Prometheus collector for GitHub repository
-// and API rate limit metrics.
 package exporter
 
 import (
