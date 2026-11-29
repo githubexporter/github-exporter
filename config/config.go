@@ -9,7 +9,7 @@ import (
 
 	"github.com/bradleyfalzon/ghinstallation/v2"
 	"github.com/gofri/go-github-pagination/githubpagination"
-	"github.com/google/go-github/v76/github"
+	"github.com/google/go-github/v88/github"
 	"github.com/kelseyhightower/envconfig"
 	log "github.com/sirupsen/logrus"
 )
@@ -42,6 +42,7 @@ type Config struct {
 	*GitHubAppConfig         `ignored:"true"`
 }
 
+// GitHubAppConfig holds the credentials used when GITHUB_APP is enabled
 type GitHubAppConfig struct {
 	GitHubAppKeyPath        string `envconfig:"GITHUB_APP_KEY_PATH" required:"false" default:""`
 	GitHubAppID             int64  `envconfig:"GITHUB_APP_ID" required:"false" default:""`
@@ -88,6 +89,8 @@ func Init() (*Config, error) {
 	return &cfg, nil
 }
 
+// GetClient builds a paginating GitHub client, authenticated with either the
+// GitHub App installation or the token, and pointed at APIURL.
 func (c *Config) GetClient() (*github.Client, error) {
 	transport := http.DefaultTransport
 
@@ -114,15 +117,19 @@ func (c *Config) GetClient() (*github.Client, error) {
 		githubpagination.WithPerPage(c.GitHubResultsPerPage),
 	)
 
-	client := github.NewClient(paginator)
+	opts := []github.ClientOptionsFunc{github.WithHTTPClient(paginator)}
 
 	if c.APIURL != nil && c.APIURL.String() != DefaultAPIURL {
-		// Don't need to validate error as it's checked in envconfig
-		client, _ = client.WithEnterpriseURLs(c.APIURL.String(), c.APIURL.String())
+		opts = append(opts, github.WithEnterpriseURLs(c.APIURL.String(), c.APIURL.String()))
 	}
 
 	if c.GithubToken != "" {
-		client = client.WithAuthToken(c.GithubToken)
+		opts = append(opts, github.WithAuthToken(c.GithubToken))
+	}
+
+	client, err := github.NewClient(opts...)
+	if err != nil {
+		return nil, fmt.Errorf("creating GitHub client: %w", err)
 	}
 
 	return client, nil

@@ -14,6 +14,7 @@ import (
 	"github.com/bradleyfalzon/ghinstallation/v2"
 	"github.com/gofri/go-github-pagination/githubpagination"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestConfig(t *testing.T) {
@@ -237,8 +238,10 @@ func TestGetClient(t *testing.T) {
 			cfg, _ := Init()
 			client, _ := cfg.GetClient()
 
-			assert.Equal(t, client.BaseURL.Host, tt.expectedHost)
-			assert.Equal(t, client.BaseURL.Path, tt.expectedPath)
+			baseURL, err := url.Parse(client.BaseURL())
+			require.NoError(t, err)
+			assert.Equal(t, tt.expectedHost, baseURL.Host)
+			assert.Equal(t, tt.expectedPath, baseURL.Path)
 		})
 	}
 }

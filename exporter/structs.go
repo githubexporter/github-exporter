@@ -5,7 +5,7 @@ import (
 
 	"github.com/githubexporter/github-exporter/config"
 
-	"github.com/google/go-github/v76/github"
+	"github.com/google/go-github/v88/github"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -55,25 +55,30 @@ type Datum struct {
 	Pulls      []Pull
 }
 
+// License is a repository's license
 type License struct {
 	Key string
 }
 
+// Release is a published release of a repository
 type Release struct {
 	Name   string
 	Assets []Asset
 	Tag    string
 }
 
+// Pull is an open pull request on a repository
 type Pull struct {
 	URL  string
 	User User
 }
 
+// User is a GitHub user or organisation
 type User struct {
 	Login string
 }
 
+// Asset is a file attached to a release
 type Asset struct {
 	Name      string
 	Size      int

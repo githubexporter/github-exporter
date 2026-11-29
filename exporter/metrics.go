@@ -9,6 +9,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
+// NewExporter returns an Exporter for cfg with its metrics and GitHub client set up.
 func NewExporter(cfg *config.Config) (*Exporter, error) {
 	client, err := cfg.GetClient()
 	if err != nil {
