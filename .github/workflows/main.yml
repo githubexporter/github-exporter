@@ -90,7 +90,7 @@ jobs:
             GOLANG_VERSION=${{ steps.get-go-version.outputs.version }}
 
       - name: Run Trivy
-        uses: aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec # master
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master
         env:
           TRIVY_DB_REPOSITORY: public.ecr.aws/aquasecurity/trivy-db
         with:
